@@ -1,10 +1,10 @@
 """
-🌍 AI Travel Companion — Streamlit + Google Gemini + DuckDuckGo
+🌍 AI Travel Companion — Streamlit + Groq + DuckDuckGo
 A fully-functional AI Travel Planner Agent.
 """
 
 import streamlit as st
-import google.generativeai as genai
+from groq import Groq
 from duckduckgo_search import DDGS
 from datetime import date, timedelta
 from urllib.parse import quote_plus
@@ -138,11 +138,25 @@ section[data-testid="stSidebar"] .stMarkdown h3 {
 # TravelAgent Class
 # ──────────────────────────────────────────────
 class TravelAgent:
-    """Core agent wrapping Gemini + DuckDuckGo for travel planning."""
+    """Core agent wrapping Groq + DuckDuckGo for travel planning."""
+
+    MODEL = "openai/gpt-oss-120b"
 
     def __init__(self, api_key: str):
-        genai.configure(api_key=api_key)
-        self.model = genai.GenerativeModel("gemini-2.5-pro")
+        self.client = Groq(api_key=api_key)
+
+    # ---------- LLM helper ----------
+    def _chat(self, prompt: str) -> str:
+        """Send a prompt to Groq and return the full response text."""
+        completion = self.client.chat.completions.create(
+            model=self.MODEL,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=1,
+            max_completion_tokens=8192,
+            top_p=1,
+            stream=False,
+        )
+        return completion.choices[0].message.content
 
     # ---------- Web Search ----------
     def search_web(self, query: str, max_results: int = 5) -> list[dict]:
@@ -210,8 +224,7 @@ day-by-day travel itinerary using the details below.
 4. Make the tone enthusiastic and inspiring — like a knowledgeable friend sharing insider secrets.
 5. Format the output in clean **Markdown** with headers for each day.
 """
-        response = self.model.generate_content(prompt)
-        return response.text
+        return self._chat(prompt)
 
     # ---------- Travel Tips ----------
     def get_travel_tips(
@@ -258,8 +271,7 @@ Cover these sections in clean Markdown:
 
 Be specific to {destination}. Keep the tone friendly and practical.
 """
-        response = self.model.generate_content(prompt)
-        return response.text
+        return self._chat(prompt)
 
     # ---------- Deep-link Generation ----------
     @staticmethod
@@ -300,10 +312,10 @@ with st.sidebar:
     st.markdown("---")
 
     api_key = st.text_input(
-        "🔑 Gemini API Key",
+        "🔑 Groq API Key",
         type="password",
-        placeholder="Paste your API key here…",
-        help="Get a free key at https://aistudio.google.com/app/apikey",
+        placeholder="Paste your Groq API key here…",
+        help="Get a free key at https://console.groq.com/keys",
     )
 
     st.markdown("### 📍 Destination")
@@ -379,7 +391,7 @@ st.markdown(
 # ──────────────────────────────────────────────
 if generate_btn:
     if not api_key:
-        st.error("🔒 **Please enter your Gemini API Key** in the sidebar to unlock the planner.")
+        st.error("🔒 **Please enter your Groq API Key** in the sidebar to unlock the planner.")
         st.stop()
     if not destination:
         st.warning("📍 **Please enter a destination** in the sidebar.")
@@ -391,7 +403,7 @@ if generate_btn:
     try:
         agent = TravelAgent(api_key)
     except Exception as e:
-        st.error(f"❌ Failed to initialise Gemini: {e}")
+        st.error(f"❌ Failed to initialise Groq: {e}")
         st.stop()
 
     num_days = (end_date - start_date).days + 1
@@ -534,7 +546,7 @@ else:
 st.markdown("---")
 st.markdown(
     "<p style='text-align:center; color:#64748b; font-size:.8rem;'>"
-    "Built with ❤️ using Streamlit & Google Gemini — your AI-powered travel companion."
+    "Built with ❤️ using Streamlit & Groq — your AI-powered travel companion."
     "</p>",
     unsafe_allow_html=True,
 )
